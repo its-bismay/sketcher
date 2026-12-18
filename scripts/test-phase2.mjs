@@ -27,6 +27,17 @@ async function call(path, { method = 'GET', data, cookie, status = 200, extra = 
   const payload = await response.json().catch(() => null);
   return { payload, cookie: response.headers.getSetCookie().map(c => c.split(';')[0]).join('; ') };
 }
+async function checkHome(signedIn, cookie) {
+  const response=await fetch(origin+'/',{headers:cookie?{cookie}:{}});
+  assert.equal(response.status,200);
+  const html=await response.text();
+  const navbar=html.match(/<header\b[^>]*>[\s\S]*?<\/header>/)?.[0];
+  assert.ok(navbar,'Homepage navbar exists');
+  assert.equal(navbar.includes('href="/dashboard"'),signedIn);
+  assert.equal(navbar.includes('href="/login"'),!signedIn);
+  assert.equal(navbar.includes('href="/signup"'),!signedIn);
+  checks++;
+}
 async function signup(email) {
   const result = await call('/api/auth/sign-up/email', { method: 'POST', data: { name: 'Sketcher integration test', email, password } });
   assert.ok(result.payload.user.id);
@@ -36,16 +47,20 @@ async function signup(email) {
 try {
   await call('/api/files', { status: 401 });
   await call('/dashboard', { status: 307 });
+  await checkHome(false);
   const a = await signup(emails[0]);
   const b = await signup(emails[1]);
   await call('/api/auth/sign-out', { method: 'POST', cookie: a.cookie, data: {} });
   await call('/api/files', { cookie: a.cookie, status: 401 });
+  await checkHome(false,a.cookie);
   const login = await call('/api/auth/sign-in/email', { method: 'POST', data: { email: emails[0], password } });
   const cookie = login.cookie;
   assert.ok(cookie);
   const session = await call('/api/auth/get-session', { cookie });
   assert.equal(session.payload.user.email, emails[0]);
   await call('/dashboard', { cookie });
+  await checkHome(true,cookie);
+  console.log('PASS: homepage navigation reflects anonymous, signed-in and signed-out sessions');
   console.log('PASS: email signup, login, session, signout, anonymous access');
 
   const p = (await call('/api/projects', { method: 'POST', cookie, data: { name: 'Temporary project' }, status: 201 })).payload;
