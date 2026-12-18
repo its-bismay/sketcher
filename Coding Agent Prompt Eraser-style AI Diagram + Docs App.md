@@ -210,6 +210,8 @@ Header “New chat” with new chat, history (list of saved chats in a Popover/S
 
 ## Server route
 
+Limit Gemini provider requests to 10 per rolling minute across the app (including multi-step agent calls and retries, not just browser chat submissions). Enforce this server-side with an atomic shared MongoDB-backed limiter; provide retry feedback on exhaustion. Read the limit from `GEMINI_REQUESTS_PER_MINUTE`, default 10. Marketing demos never call Gemini.
+
 `POST /api/chat` authenticates the user, checks and decrements AI credits (default limit configurable via env), loads the current file context, and calls `streamText` with:
 
 - a **system prompt** that explains the canvas model (node types, how to size and position, that tables must have PK columns, FK refs create edges, prefer a tidy left-to-right layout, always call `auto_layout` at the end, reuse existing node ids when editing), and tells it to write the document with `write_document` when asked or when an explanation adds value;
