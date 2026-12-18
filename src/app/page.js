@@ -29,14 +29,14 @@ export default async function Home() {
     <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-card focus:p-3">Skip to content</a>
     <Navbar signedIn={signedIn}/>
     <main id="main" className="flex-1" tabIndex={-1}>
-      <section id="product" className="scroll-mt-20 pt-20 sm:pt-24 lg:pt-[max(128px,calc(45svh_-_270px))]">
+      <section id="product" className="scroll-mt-20 pt-20 sm:pt-24 lg:pt-[max(70px,calc(22.5svh_-_130px))]">
         <SectionContainer>
           <div className="mx-auto max-w-6xl text-center">
-            <h1 className="text-balance text-[clamp(2rem,4.1vw,3.5rem)] font-semibold leading-[1.1] tracking-[-0.05em]"><span className="mb-1.5 block text-[0.86em] text-muted-foreground">AI-native</span><span className="block">software design, drawn for you.</span></h1>
+            <h1 className="text-balance text-[clamp(2rem,4.1vw,3.5rem)] lg:text-[clamp(2rem,4.7vw,4rem)] font-semibold leading-[1.1] tracking-[-0.05em]"><span className="mb-1.5 block text-[0.86em] text-muted-foreground">AI-native</span><span className="block">software design, drawn for you.</span></h1>
             <div className="mx-auto mt-5 flex max-w-4xl flex-wrap items-center justify-center gap-x-2 gap-y-2 text-sm text-muted-foreground sm:text-base"><Chip icon={Box}>Architecture diagrams</Chip><Chip icon={Database}>Database schemas</Chip><Chip icon={FileText}>Design docs</Chip><span>from a single prompt.</span></div>
             <div className="mt-5 flex flex-wrap items-center justify-center gap-3"><StartLink signedIn={signedIn}>Get started free</StartLink><Link href="#demo" className={cn(buttonVariants({variant:'outline',size:'lg'}),'h-11 px-5 text-sm')}>See it in action</Link></div>
           </div>
-          <div id="demo" className="mt-7 scroll-mt-24 sm:mt-9"><WorkspaceDemo/></div>
+          <div id="demo" className="mt-7 scroll-mt-24 sm:mt-9 lg:mt-[max(78px,calc(22.5svh_-_122px))]"><WorkspaceDemo/></div>
         </SectionContainer>
       </section>
       <section id="examples" className="scroll-mt-24 py-20 sm:py-28">
