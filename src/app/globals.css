@@ -177,8 +177,12 @@
   --bn-font-family: var(--font-geist-sans), sans-serif;
 }
 .sketcher-document .bn-editor { background: var(--background); color: var(--foreground); }
-.sketcher-editor-canvas .react-flow__edge-path { stroke-width: 1.6; animation: none; }
-.sketcher-editor-canvas .react-flow__handle { width: 9px; height: 9px; background: var(--chart-2); border: 1px solid var(--card); }
+.sketcher-editor-canvas .react-flow__edge-path { animation: none; }
+.sketcher-editor-canvas .react-flow__handle { width: 10px; height: 10px; border: 1.5px solid var(--muted-foreground); background: var(--card); }
+.sketcher-editor-canvas .sketcher-socket-linked { width: 11px; height: 11px; }
+.sketcher-editor-canvas .sketcher-socket-active { box-shadow: 0 0 0 3px var(--card), 0 0 0 5px var(--ring); }
+.sketcher-editor-canvas .sketcher-socket:hover { box-shadow: 0 0 0 3px var(--muted); }
+.sketcher-editor-canvas .react-flow__edge:focus-visible .react-flow__edge-path { stroke-width: 4; }
 .sketcher-editor-canvas .react-flow__node:focus-visible { outline: 2px solid var(--ring); }
 .sketcher-editor-canvas .react-flow { background: var(--background); }
 

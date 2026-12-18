@@ -15,7 +15,7 @@ const table=(nodes,id)=>{const n=lookup(nodes,id);if(n.type!=='dbTable')throw ne
 const col=(t,id)=>{const c=t.data.columns.find(c=>c.id===id)||t.data.columns.find(c=>c.name.toLowerCase()===id.toLowerCase());if(!c)throw new Error('Unknown column '+t.data.name+'.'+id);return c;};
 const ensureUnique=(cols)=>{if(new Set(cols.map(c=>c.name.toLowerCase())).size!==cols.length)throw new Error('Duplicate column name.');if(!cols.some(c=>c.pk))throw new Error('A table must have a primary key.');};
 const tableName=(canvas,n,except)=>{if(canvas.nodes.some(t=>t.type==='dbTable'&&t.id!==except&&t.data.name.toLowerCase()===n.toLowerCase()))throw new Error('Table already exists: '+n);};
-const point=(canvas,p)=>p||{x:40+(canvas.nodes.length%4)*380,y:40+Math.floor(canvas.nodes.length/4)*320};
+const point=(canvas,p)=>p||{x:40+(canvas.nodes.length%4)*520,y:40+Math.floor(canvas.nodes.length/4)*480};
 const plain=(node)=>({id:node.id,name:node.data.name||node.data.label,type:node.type,position:node.position,...(node.type==='dbTable'?{columns:node.data.columns}:{}),...(node.data.technology?{technology:node.data.technology}:{})});
 export function summarizeCanvas(canvas){return {nodes:canvas.nodes.slice(0,150).map(n=>({...plain(n),...(n.type==='dbTable'?{columns:n.data.columns.slice(0,50)}:{})})),edges:canvas.edges.slice(0,250).map(e=>({id:e.id,source:e.source,target:e.target,sourceHandle:e.sourceHandle,targetHandle:e.targetHandle,...e.data})),truncated:canvas.nodes.length>150||canvas.edges.length>250};}
 export function summarizeDocument(blocks){return JSON.stringify(blocks).slice(0,16000);}

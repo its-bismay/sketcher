@@ -63,13 +63,14 @@ Manual checks:
 
 - **Document / Both / Canvas** modes with resizable panes and light/dark theme.
 - BlockNote rich-text editor and React Flow diagram editor. Add tables, columns, FK relationships, technology icons, shapes, frames, text, notes and generic edges.
-- Canvas tools include selection, duplicate, copy/paste, delete, session-local undo/redo, grouping, snap-to-grid, minimap and Dagre auto-layout.
+- Canvas tools include selection, duplicate, copy/paste, delete, session-local undo/redo, grouping, snap-to-grid, minimap and Dagre auto-layout. Curved database connections use matching socket colors; hover a wire or column to isolate and identify its endpoints. Routing detours around unrelated cards when space permits. Use Auto layout on older, tightly spaced diagrams to make room for connections.
 - Changes are debounced and saved to MongoDB. The save indicator reports success or errors; clicking it retries a failed save.
 - Share links can be enabled, revoked or regenerated. Viewers can pan, zoom, switch modes and export without editing.
 - Export PNG, SVG, canvas JSON, Markdown, or PDF (document, canvas, or both).
 
 ```sh
 npm run test:canvas
+npm run test:wires
 npm run lint
 npm run build
 ```

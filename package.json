@@ -12,7 +12,8 @@
     "test:phase2": "node --env-file=.env scripts/test-phase2.mjs",
     "test:canvas": "node --test scripts/test-canvas.mjs",
     "test:agent": "node --test scripts/test-agent.mjs",
-    "test:phase4": "node --env-file=.env scripts/test-phase4.mjs"
+    "test:phase4": "node --env-file=.env scripts/test-phase4.mjs",
+    "test:wires": "node --test scripts/test-wires.mjs"
   },
   "dependencies": {
     "@ai-sdk/google": "4.0.145",

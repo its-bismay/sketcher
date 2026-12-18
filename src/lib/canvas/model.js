@@ -74,9 +74,13 @@ export function deleteCanvasElements(canvas,nodeIds=[],edgeIds=[]) {
 export function persistedCanvas(canvas) {
   return {...canvas,nodes:canvas.nodes.map(({selected,dragging,measured,resizing,...n})=>n),edges:canvas.edges.map(({selected,...e})=>e)};
 }
+export const TABLE_WIDTH=400;
 export function boundsOf(node) {
-  return {width:node.measured?.width||node.width||node.style?.width||(node.type==='dbTable'?328:180),
-    height:node.measured?.height||node.height||node.style?.height||(node.type==='dbTable'?84+node.data.columns.length*38:100)};
+  if(node.type==='dbTable'){
+    const height=78+node.data.columns.reduce((sum,c)=>sum+(node.data.collapsed?10:37+(c.fk?32:0)),0);
+    return {width:TABLE_WIDTH,height:Math.max(node.measured?.height||0,height)};
+  }
+  return {width:node.measured?.width||node.width||node.style?.width||180,height:node.measured?.height||node.height||node.style?.height||100};
 }
 export function groupSelection(canvas) {
   const selected=canvas.nodes.filter(n=>n.selected&&!n.parentId&&n.type!=='groupNode'); if(!selected.length) return canvas;

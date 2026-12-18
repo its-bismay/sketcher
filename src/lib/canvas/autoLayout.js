@@ -2,7 +2,7 @@ import dagre from '@dagrejs/dagre';
 import { boundsOf } from './model.js';
 export function autoLayout(canvas,direction='LR') {
   const g=new dagre.graphlib.Graph().setDefaultEdgeLabel(()=>({}));
-  g.setGraph({rankdir:direction==='TB'?'TB':'LR',nodesep:58,ranksep:100,marginx:40,marginy:40});
+  g.setGraph({rankdir:direction==='TB'?'TB':'LR',nodesep:96,ranksep:200,marginx:60,marginy:60});
   const root=canvas.nodes.filter(n=>!n.parentId);
   const ids=new Set(root.map(n=>n.id));
   root.forEach(n=>g.setNode(n.id,boundsOf(n)));
