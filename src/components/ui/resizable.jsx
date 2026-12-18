@@ -11,7 +11,7 @@ function ResizablePanelGroup({
     <ResizablePrimitive.Group
       data-slot="resizable-panel-group"
       className={cn(
-        "flex h-full w-full aria-[orientation=vertical]:flex-col",
+        "flex h-full w-full min-h-0 min-w-0 aria-[orientation=vertical]:flex-col",
         className
       )}
       {...props}
@@ -20,9 +20,10 @@ function ResizablePanelGroup({
 }
 
 function ResizablePanel({
+  className,
   ...props
 }) {
-  return <ResizablePrimitive.Panel data-slot="resizable-panel" {...props} />
+  return <ResizablePrimitive.Panel data-slot="resizable-panel" className={cn("relative min-h-0 min-w-0",className)} {...props} />
 }
 
 function ResizableHandle({

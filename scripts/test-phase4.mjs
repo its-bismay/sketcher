@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { MongoClient, ObjectId } from 'mongodb';
+import { reserveGeminiRequest } from '../src/lib/ai/rate-limit.mjs';
 import { consumeCredit, getUsage } from '../src/lib/db/chats.js';
 
 const origin = new URL(process.env.BETTER_AUTH_URL).origin;
@@ -83,6 +84,11 @@ try {
     await call('/api/chat',{method:'POST',cookie,data,status:409});
     console.log('PASS: live Gemini generation, streaming updates, persistence and credit accounting');
   }
+  // Exhaust only this generated test account's request bucket without calling Gemini.
+  const key='chat:'+a.payload.user.id;
+  for(let i=0;i<10;i++)await reserveGeminiRequest(db.collection('rate_limits'),{key});
+  await call('/api/chat',{method:'POST',cookie,data:{...data,message:{...data.message,id:randomUUID()}},status:429});
+  console.log('PASS: per-user chat rate limit');
   // Only the test process uses a three-credit cap; the running server is unchanged.
   process.env.AI_CREDITS_PER_MONTH='3';
   const creditResults=await Promise.allSettled(Array.from({length:8},()=>consumeCredit(db,b.payload.user.id)));
@@ -99,6 +105,7 @@ try {
     const users = await db.collection('user').find({ email: { $in: emails } }).toArray();
     const ids = users.flatMap(user => [user._id, user._id.toString(), ...(ObjectId.isValid(user._id) ? [new ObjectId(user._id)] : [])]);
     if (ids.length) {
+      await db.collection('rate_limits').deleteMany({_id:{$in:ids.map(id=>'chat:'+id.toString())}});
       for (const name of ['projects','files','chats','usage']) await db.collection(name).deleteMany({ ownerId: { $in: ids } });
       for (const name of ['account','session']) await db.collection(name).deleteMany({ userId: { $in: ids } });
       await db.collection('user').deleteMany({ email: { $in: emails } });

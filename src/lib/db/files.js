@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
 import { ApiError, objectId } from './http.js';
+import { sanitizeDocument,validDocument } from './document-safety.js';
 import { canvasSchema } from '../canvas/schema.js';
 
 export const titleSchema = z.string().trim().min(1, 'Enter a name.').max(160);
@@ -9,7 +10,7 @@ const jsonObject = z.record(z.string(), z.json());
 export const fileCreate = z.strictObject({ title: titleSchema.default('Untitled file'), projectId: idSchema.nullable().default(null) });
 export const filePatch = z.strictObject({
   title: titleSchema.optional(), projectId: idSchema.nullable().optional(),
-  document: z.array(jsonObject).max(5000).optional(),
+  document: z.array(jsonObject).max(5000).refine(value=>validDocument(value),'Invalid document blocks.').transform(sanitizeDocument).optional(),
   canvas: canvasSchema.optional(),
   layoutMode: z.enum(['document', 'both', 'canvas']).optional(),
   trashed: z.boolean().optional(),

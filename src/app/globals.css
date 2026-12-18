@@ -137,7 +137,7 @@
 :root.dark { color-scheme: dark; }
 
 .sketcher-preview .react-flow { background: var(--background); }
-.sketcher-preview .react-flow__edge-path { stroke: var(--muted-foreground); stroke-width: 1.5; stroke-dasharray: none; animation: none; }
+.sketcher-preview .react-flow__edge-path { stroke-dasharray: none; animation: none; }
 .sketcher-preview .react-flow__handle { background: var(--chart-2); border: 1px solid var(--card); width: 8px; height: 8px; }
 
 /* Preview layout follows the window's own width, not the viewport. */

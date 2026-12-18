@@ -4,7 +4,7 @@ import dynamic from 'next/dynamic';
 import { Command as CommandMenu } from 'cmdk';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { ArrowLeft, ChevronDown, Command, Link2, PanelRightClose, PanelRightOpen, RefreshCw } from 'lucide-react';
+import { ArrowLeft, ChevronDown, Command, Link2, PanelRightClose, PanelRightOpen, RefreshCw, LoaderCircle, Check, AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -14,6 +14,8 @@ import { Dialog, DialogContent, DialogTitle, DialogHeader, DialogDescription } f
 import { ResizablePanelGroup, ResizablePanel, ResizableHandle } from '@/components/ui/resizable';
 import { ThemeToggle } from '@/components/layout/theme-toggle';
 import { Logo } from '@/components/layout/logo';
+import { LoadingState } from '@/components/ui/loading-state';
+import { autoLayout } from '@/lib/canvas/autoLayout';
 import { CanvasSurface } from '@/components/canvas/canvas-surface';
 import { persistedCanvas, reconcileRelations } from '@/lib/canvas/model';
 import { useAutosave } from '@/hooks/use-autosave';
@@ -21,7 +23,7 @@ import { api } from '@/lib/api-client';
 import { ExportMenu } from './export-dialog';
 import AgentPanel from './agent-panel';
 
-const DocumentPane=dynamic(()=>import('./document-pane'),{ssr:false,loading:()=> <div className="p-8 text-sm text-muted-foreground">Loading document…</div>});
+const DocumentPane=dynamic(()=>import('./document-pane'),{ssr:false,loading:()=> <LoadingState label="Loading document…"/>});
 function subscribe(fn){const m=window.matchMedia('(max-width: 900px)');m.addEventListener('change',fn);return()=>m.removeEventListener('change',fn);}
 function isNarrow(){return window.matchMedia('(max-width: 900px)').matches;}
 function ShareControl({fileId,share,setShare,flush}) {
@@ -55,7 +57,7 @@ export default function Workspace({initialFile,readOnly=false}) {
     if(label==='New file'){if(!await flush())return toast.error('Save failed');try{const f=await api('/api/files',{method:'POST',data:{}});router.push('/w/'+f.id);}catch(e){toast.error(e.message);}}
     else if(label==='Toggle agent'){if(chat)closeChat();else setChat(true);}
     else if(label==='Search icons'){if(mode==='document'){changeMode('both');setTimeout(()=>canvasRef.current?.icons(),300);}else canvasRef.current?.icons();}
-    else if(label==='Auto layout')canvasRef.current?.layout();
+    else if(label==='Auto layout'){if(canvasRef.current)canvasRef.current.layout();else if(canvas.nodes.length){updateCanvas(autoLayout(canvas));changeMode('canvas');toast.success('Canvas arranged.');}else toast.info('Add a node before arranging the canvas.');}
     else if(label==='Fit diagram')canvasRef.current?.fit();
     else if(label==='Export PDF')setPdfOpen(true);
     else if(label.startsWith('Show '))changeMode(label.slice(5).toLowerCase());
@@ -78,16 +80,16 @@ export default function Workspace({initialFile,readOnly=false}) {
   return <div className="flex h-dvh min-h-0 flex-col bg-background">
     <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b px-3 py-2 sm:px-4">
       <div className="flex min-w-0 flex-1 items-center gap-2">{readOnly?<Logo/>:<><Button variant="ghost" size="icon-sm" onClick={back} disabled={agentBusy} aria-label="Back to dashboard"><ArrowLeft/></Button><Logo compact/></>}
-        {readOnly?<h1 className="truncate text-sm font-medium">{title}</h1>:<><Input aria-label="File title" disabled={agentBusy} className="h-8 w-44 min-w-20 border-transparent font-medium hover:border-border" value={titleDraft} maxLength={160} onChange={e=>setTitleDraft(e.target.value)} onBlur={finishTitle} onKeyDown={e=>{if(e.key==='Enter')e.currentTarget.blur();}}/><button className="hidden shrink-0 text-xs text-muted-foreground sm:block" onClick={()=>void flush()} title="Retry save" aria-live="polite">{status}</button></>}</div>
+        {readOnly?<h1 className="truncate text-sm font-medium">{title}</h1>:<><Input aria-label="File title" disabled={agentBusy} className="h-8 w-44 min-w-20 border-transparent font-medium hover:border-border" value={titleDraft} maxLength={160} onChange={e=>setTitleDraft(e.target.value)} onBlur={finishTitle} onKeyDown={e=>{if(e.key==='Enter')e.currentTarget.blur();}}/><button className="hidden shrink-0 items-center gap-1 text-xs text-muted-foreground sm:flex" onClick={()=>void flush()} title={status==='Save failed'?'Retry save':status} aria-live="polite">{status==='Saving…'?<LoaderCircle className="size-3 animate-spin motion-reduce:animate-none"/>:status==='Saved'?<Check className="size-3 text-chart-3 dark:text-chart-1"/>:status==='Save failed'?<AlertCircle className="size-3 text-destructive"/>:null}{status}</button></>}</div>
       <div className="flex gap-0.5 rounded-lg border bg-muted/30 p-0.5" aria-label="Workspace layout">{[['Document','document'],['Both','both'],['Canvas','canvas']].map(([label,value])=><Button key={value} size="sm" variant={mode===value?'secondary':'ghost'} aria-pressed={mode===value} disabled={agentBusy} onClick={()=>changeMode(value)}>{label}</Button>)}</div>
       <div className="flex flex-1 flex-wrap items-center justify-end gap-2"><Button variant="outline" size="sm" aria-label="Command palette" disabled={agentBusy} onClick={()=>setCommands(true)}><Command className="size-3.5"/> K</Button>{!readOnly&&!agentBusy&&<ShareControl fileId={initialFile.id} share={share} setShare={setShare} flush={flush}/>}<ExportMenu file={file} editorRef={editorRef} open={pdfOpen} setOpen={setPdfOpen} shared={readOnly}/><ThemeToggle/>{!readOnly&&<Button variant="ghost" size="icon-sm" aria-label={chat?'Close agent panel':'Open agent panel'} disabled={agentBusy} onClick={()=>chat?closeChat():setChat(true)}>{chat?<PanelRightClose/>:<PanelRightOpen/>}</Button>}</div>
     </header>
-    <main className="min-h-0 flex-1">
-      <ResizablePanelGroup orientation={narrow?'vertical':'horizontal'}>
-        {showDoc&&<ResizablePanel key="document" id="document" defaultSize={chat?(showCanvas?(narrow?'30%':'30%'):(narrow?'70%':'72%')):(showCanvas?'42%':'100%')} minSize={narrow?'150px':'235px'}><DocumentPane key={docRevision} blocks={blocks} title={title} onChange={updateDocument} editorRef={editorRef} readOnly={readOnly||agentBusy} onGenerate={()=>setChat(true)}/></ResizablePanel>}
+    <main className="relative min-h-0 min-w-0 flex-1">
+      <ResizablePanelGroup className="absolute inset-0 min-h-0 min-w-0" orientation={narrow?'vertical':'horizontal'}>
+        {showDoc&&<ResizablePanel key="document" id="document" defaultSize={chat?(showCanvas?(narrow?'30%':'30%'):(narrow?'70%':'72%')):(showCanvas?'42%':'100%')} minSize={narrow?'15%':'20%'}><DocumentPane key={docRevision} blocks={blocks} title={title} onChange={updateDocument} editorRef={editorRef} readOnly={readOnly||agentBusy} onGenerate={()=>setChat(true)}/></ResizablePanel>}
         {showDoc&&showCanvas&&<ResizableHandle key="doc-canvas" withHandle aria-label="Resize document and canvas"/>}
-        {showCanvas&&<ResizablePanel key="canvas" id="canvas" defaultSize={chat?(showDoc?(narrow?'40%':'42%'):(narrow?'70%':'72%')):(showDoc?'58%':'100%')} minSize={narrow?'180px':'260px'}><CanvasSurface canvas={canvas} onChange={updateCanvas} readOnly={readOnly||agentBusy} controllerRef={canvasRef}/></ResizablePanel>}
-        {chat&&!readOnly&&<>{!expanded&&<ResizableHandle key="agent-handle" withHandle aria-label="Resize agent panel"/>}<ResizablePanel key="agent" id="agent" defaultSize={expanded?'100%':narrow?'30%':'28%'} minSize={narrow?'160px':'260px'} maxSize={expanded?'100%':narrow?'65%':'55%'}><AgentPanel fileId={initialFile.id} onClose={closeChat} expanded={expanded} onExpand={()=>setExpanded(v=>!v)} busy={agentBusy} onBusy={setBusy} beforeSend={flush} onWorkspace={receiveWorkspace} onSettled={settled}/></ResizablePanel></>}
+        {showCanvas&&<ResizablePanel key="canvas" id="canvas" defaultSize={chat?(showDoc?(narrow?'40%':'42%'):(narrow?'70%':'72%')):(showDoc?'58%':'100%')} minSize={narrow?'15%':'25%'}><CanvasSurface canvas={canvas} onChange={updateCanvas} readOnly={readOnly||agentBusy} controllerRef={canvasRef}/></ResizablePanel>}
+        {chat&&!readOnly&&<>{!expanded&&<ResizableHandle key="agent-handle" withHandle aria-label="Resize agent panel"/>}<ResizablePanel key="agent" id="agent" defaultSize={expanded?'100%':narrow?'30%':'28%'} minSize={narrow?'15%':'24%'} maxSize={expanded?'100%':narrow?'65%':'55%'}><AgentPanel fileId={initialFile.id} onClose={closeChat} expanded={expanded} onExpand={()=>setExpanded(v=>!v)} busy={agentBusy} onBusy={setBusy} beforeSend={flush} onWorkspace={receiveWorkspace} onSettled={settled}/></ResizablePanel></>}
       </ResizablePanelGroup>
     </main>
     {readOnly&&<footer className="flex h-9 shrink-0 items-center justify-center border-t text-xs text-muted-foreground"><Link href="/" className="hover:text-foreground">Made with Sketcher · Read only</Link></footer>}

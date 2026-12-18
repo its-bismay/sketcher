@@ -1,5 +1,5 @@
 'use client';
-import { useMemo } from 'react';
+import { useId,useMemo } from 'react';
 import { BaseEdge, EdgeLabelRenderer } from '@xyflow/react';
 import { routeWire } from '@/lib/canvas/wire-routing';
 import { useCanvasNode } from '../node-context';
@@ -9,7 +9,8 @@ export function SketchEdge({id,source,target,sourceX,sourceY,targetX,targetY,dat
   const info=connectionView?.byEdge.get(id),lane=info?.lane||0;
   const {path,labelX:x,labelY:y}=useMemo(()=>routeWire({sourceX,sourceY,targetX,targetY,source,target,obstacles,lane}),[sourceX,sourceY,targetX,targetY,source,target,obstacles,lane]);
   const relation=type==='dbRelation',cardinality=data.cardinality||'N:1';
-  const markerStart='start-'+id,markerEnd='end-'+id;
+  const markerId=useId().replace(/[^a-zA-Z0-9_-]/g,'');
+  const markerStart='start-'+markerId,markerEnd='end-'+markerId;
   const manyStart=cardinality.startsWith('N'),manyEnd=cardinality.endsWith('N')||cardinality.endsWith('M');
   const highlighted=selected||activeConnections?.has(id),muted=activeConnections?.size>0&&!highlighted;
   const stroke=info?.color||'var(--muted-foreground)';

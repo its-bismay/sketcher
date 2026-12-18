@@ -8,18 +8,27 @@ import { autoLayout } from '../src/lib/canvas/autoLayout.js';
 test('unobstructed left-to-right wires use a single smooth cubic curve',()=>{
   const r=routeWire({sourceX:400,sourceY:100,targetX:650,targetY:240,source:'a',target:'b'});
   assert.equal(r.kind,'bezier');assert.match(r.path,/^M 400 100 C /);assert.match(r.path,/650 240$/);
+  const [, , , ,leadX,,tailX]=r.path.split(' ');
+  assert.notEqual(Number(leadX)-400,650-Number(tailX),'socket tangents are independent');
 });
 test('wire routes around an unrelated table instead of disappearing behind it',()=>{
   const block={id:'block',x:480,y:0,width:400,height:300};
   const r=routeWire({sourceX:400,sourceY:140,targetX:980,targetY:180,source:'a',target:'b',obstacles:[
     {id:'a',x:0,y:0,width:400,height:230},block,{id:'b',x:980,y:0,width:400,height:250}
   ]});
-  assert.equal(r.kind,'detour');assert.match(r.path,/ Q /);
+  assert.equal(r.kind,'detour');assert.match(r.path,/ C /);assert.doesNotMatch(r.path,/ [LQ] /);
+  assert.ok(r.points.slice(1).some((p,i)=>p.x!==r.points[i].x&&p.y!==r.points[i].y),'detours use diagonal travel');
   assert.ok(r.points.some(p=>p.y<block.y||p.y>block.y+block.height));
-  for(let i=1;i<r.points.length;i++){
-    const a=r.points[i-1],b=r.points[i];
-    if(a.x===b.x&&a.x>block.x&&a.x<block.x+block.width)assert.ok(Math.max(a.y,b.y)<=block.y||Math.min(a.y,b.y)>=block.y+block.height);
-    if(a.y===b.y&&a.y>block.y&&a.y<block.y+block.height)assert.ok(Math.max(a.x,b.x)<=block.x||Math.min(a.x,b.x)>=block.x+block.width);
+  const coords=r.path.split(/(?:M|C) /).filter(Boolean).map(s=>s.trim().split(/\s+/).map(Number));
+  let [x,y]=coords[0];
+  for(const [ax,ay,bx,by,cx,cy] of coords.slice(1)){
+    for(let i=0;i<=100;i++){
+      const t=i/100,u=1-t;
+      const px=u**3*x+3*u*u*t*ax+3*u*t*t*bx+t**3*cx;
+      const py=u**3*y+3*u*u*t*ay+3*u*t*t*by+t**3*cy;
+      assert.ok(!(px>block.x&&px<block.x+block.width&&py>block.y&&py<block.y+block.height),'visible curve must not cross the card');
+    }
+    x=cx;y=cy;
   }
 });
 test('reverse-directed and self-table connections route outside their endpoints',()=>{

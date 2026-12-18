@@ -4,7 +4,7 @@ An AI-native software design workspace for editable architecture diagrams, datab
 
 ## Current milestone
 
-Phases 0–4: environment validation, animated marketing page, authentication, file/project dashboard, interactive workspace and AI diagram/document agent. The landing page uses deterministic local data; it does not call Gemini.
+Phases 0–5: environment validation, animated marketing page, authentication, file/project dashboard, interactive workspace, AI diagram/document agent and final application polish. The landing page uses deterministic local data; it does not call Gemini.
 
 ## Local setup
 
@@ -63,14 +63,15 @@ Manual checks:
 
 - **Document / Both / Canvas** modes with resizable panes and light/dark theme.
 - BlockNote rich-text editor and React Flow diagram editor. Add tables, columns, FK relationships, technology icons, shapes, frames, text, notes and generic edges.
-- Canvas tools include selection, duplicate, copy/paste, delete, session-local undo/redo, grouping, snap-to-grid, minimap and Dagre auto-layout. Curved database connections use matching socket colors; hover a wire or column to isolate and identify its endpoints. Routing detours around unrelated cards when space permits. Use Auto layout on older, tightly spaced diagrams to make room for connections.
-- Changes are debounced and saved to MongoDB. The save indicator reports success or errors; clicking it retries a failed save.
+- Canvas tools include selection, duplicate, copy/paste, delete, session-local undo/redo, grouping, snap-to-grid, minimap and **Auto layout** (labeled at the top of the canvas). Curved database connections use matching socket colors; hover a wire or column to isolate and identify its endpoints. Wires use independent cubic tangents and diagonal obstacle detours rather than a right-angle grid. Auto layout leaves clearance between cards. Overlapping cards can still prevent an unobstructed route; move them apart or use Auto layout.
+- Changes are debounced and saved to MongoDB. The save indicator reports progress and errors; failed saves also show a Sonner notification with a Retry action.
 - Share links can be enabled, revoked or regenerated. Viewers can pan, zoom, switch modes and export without editing.
 - Export PNG, SVG, canvas JSON, Markdown, or PDF (document, canvas, or both).
 
 ```sh
 npm run test:canvas
 npm run test:wires
+npm run test:polish
 npm run lint
 npm run build
 ```
@@ -90,7 +91,7 @@ Export trade-offs: PDF document text is generated with jsPDF, with basic formatt
 
 Open the agent panel inside a file. Ask for a database schema, a system architecture, an editable design document, or a modification to an existing design. Tool cards show execution status, and successful tool changes stream directly into the workspace after MongoDB persists them. Chat history is private to the authenticated file owner. The attach control accepts small text/code files (up to three, 24 KB each); it does not upload PDFs or images.
 
-One credit is consumed per accepted prompt, including a stopped or failed provider generation. Credits reset each UTC calendar month. The shared Gemini rolling limit is separate: every upstream model request, including multi-step tool calls and retries, counts toward the same 10/minute ceiling. One transient retry and at most eight model steps are allowed per turn; interrupted generations preserve completed changes. The agent never overwrites a file changed by another session during generation. Manual edits are temporarily disabled while the agent works.
+One credit is consumed per accepted prompt, including a stopped or failed provider generation. Credits reset each UTC calendar month. There is also a per-user 10-prompt/minute rolling API limit. The shared Gemini rolling limit is separate: every upstream model request, including multi-step tool calls and retries, counts toward the same 10/minute ceiling. One transient retry and at most eight model steps are allowed per turn; interrupted generations preserve completed changes. The agent never overwrites a file changed by another session during generation. Manual edits are temporarily disabled while the agent works.
 
 ```sh
 npm run test:agent            # deterministic tool and relationship tests
@@ -104,3 +105,18 @@ The current file context is bounded and very large graphs or documents may requi
 ## Architecture
 
 Next.js App Router, shadcn/ui with the original semantic theme tokens, React Flow, Motion, Vercel AI SDK, Gemini, Better Auth and MongoDB. File and project API routes validate inputs with Zod and scope all private operations to the authenticated owner. Public shares expose only rendering fields and use random 192-bit identifiers. The agent uses the shared Gemini provider factory in `src/lib/ai/gemini.js` to limit all provider requests (including multi-step calls or retry attempts) across processes. This is a rolling limit rather than a per-user browser counter.
+
+
+## Source structure
+
+```text
+src/app/          Pages and authenticated/public API routes
+src/components/   Marketing, dashboard, workspace, canvas and shared UI
+src/content/      Demo scenarios and technology icons
+src/hooks/        Autosave and measured canvas sizing
+src/lib/          Authentication, database, AI tools, routing and exports
+scripts/          Environment checks and deterministic / HTTP tests
+public/           Sketcher branding assets
+```
+
+The final polish includes theme-aware branding, dashboard loading placeholders, agent and export progress, retryable save notifications, a not-found page and error recovery. The canvas is mounted only after a nonzero parent measurement; the mobile viewport uses `interactive-widget=resizes-content`. Document URLs are restricted to safe protocols; text and diagram labels remain escaped text.

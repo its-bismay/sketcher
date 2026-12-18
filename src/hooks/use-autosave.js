@@ -1,5 +1,6 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { toast } from 'sonner';
 import { api } from '@/lib/api-client';
 
 /** Serialize writes so slow responses cannot overwrite newer edits from this tab. */
@@ -12,7 +13,7 @@ export function useAutosave(fileId,enabled=true) {
     if(inFlight.current){await inFlight.current;if(Object.keys(pending.current).length)return flushPending();return true;}
     if(!Object.keys(pending.current).length)return true;
     const data=pending.current;pending.current={};if(active.current)setStatus('Saving…');
-    const request=api('/api/files/'+fileId,{method:'PATCH',data}).then(()=>{if(active.current)setStatus(Object.keys(pending.current).length?'Unsaved':'Saved');return true;}).catch(()=>{pending.current={...data,...pending.current};if(active.current)setStatus('Save failed');return false;});
+    const request=api('/api/files/'+fileId,{method:'PATCH',data}).then(()=>{if(active.current){setStatus(Object.keys(pending.current).length?'Unsaved':'Saved');toast.dismiss('save-'+fileId);}return true;}).catch(()=>{pending.current={...data,...pending.current};if(active.current){setStatus('Save failed');toast.error('Changes could not be saved.',{id:'save-'+fileId,description:'Your edits are still here. Click Retry to save again.',action:{label:'Retry',onClick:()=>void flushPending()}});}return false;});
     inFlight.current=request;
     const ok=await request;inFlight.current=null;
     if(ok&&Object.keys(pending.current).length)return flushPending();

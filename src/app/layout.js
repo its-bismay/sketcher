@@ -17,8 +17,10 @@ const geistMono = Geist_Mono({
 export const metadata = {
   title: "Sketcher — AI diagrams and design docs",
   description: "Turn a prompt into editable architecture diagrams, database schemas and technical documents.",
-  icons: { icon: "/Sketcher%20AI%20Canvas%20Logo.png" },
+  icons: { icon: "/sketcher-logo.png" },
 };
+
+export const viewport = { width: "device-width", initialScale: 1, interactiveWidget: "resizes-content", colorScheme: "light dark" };
 
 export default function RootLayout({ children }) {
   return (
@@ -27,7 +29,6 @@ export default function RootLayout({ children }) {
       suppressHydrationWarning
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <head><meta name="color-scheme" content="light dark" /></head>
       <body className="min-h-full flex flex-col"><ThemeProvider>{children}<Toaster richColors={false}/></ThemeProvider></body>
     </html>
   );

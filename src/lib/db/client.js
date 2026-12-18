@@ -22,6 +22,7 @@ export async function readyDatabase() {
     db.collection('files').createIndex({ ownerId: 1, projectId: 1 }),
     db.collection('files').createIndex({ 'share.shareId': 1 }, { unique: true, sparse: true }),
     db.collection('chats').createIndex({ ownerId: 1, fileId: 1 }),
+    db.collection('rate_limits').createIndex({ updatedAt: 1 }, { expireAfterSeconds: 86400 }),
     db.collection('usage').createIndex({ ownerId: 1, period: 1 }, { unique: true }),
   ]).catch(error => { indexes = undefined; throw error; });
   await indexes;

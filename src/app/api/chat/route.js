@@ -2,6 +2,7 @@ import { convertToModelMessages,createUIMessageStream,createUIMessageStreamRespo
 import { endpoint,body,ApiError } from '@/lib/db/http';
 import { ownedChat,chatRequest,consumeCredit } from '@/lib/db/chats';
 import { ownedFile } from '@/lib/db/files';
+import { reserveGeminiRequest } from '@/lib/ai/rate-limit.mjs';
 import { createSketcherGemini } from '@/lib/ai/gemini';
 import { createAgentTools,summarizeCanvas,summarizeDocument } from '@/lib/ai/agent-tools';
 import { agentInstructions } from '@/lib/ai/prompt';
@@ -21,6 +22,8 @@ export const POST=endpoint(async({request,db,ownerId})=>{
   if(chat.messages.some(m=>m.id===message.id))throw new ApiError(409,'This message was already submitted.');
   if(chat.messages.length>=100||Buffer.byteLength(JSON.stringify(chat.messages))>1_000_000)throw new ApiError(400,'Chat is full. Start a new chat to continue.');
   const file=await ownedFile(db,ownerId,chat.fileId.toString());
+  const reservation=await reserveGeminiRequest(db.collection('rate_limits'),{key:'chat:'+ownerId,limit:10});
+  if(!reservation.allowed)return Response.json({error:'Too many prompts. Wait briefly and try again.'},{status:429,headers:{'Retry-After':String(Math.ceil(reservation.retryAfterMs/1000)),'Cache-Control':'no-store'}});
   const collection=db.collection('chats'),token=crypto.randomUUID();
   const filter={_id:chat._id,ownerId,runToken:token};
   const lease=await collection.updateOne({_id:chat._id,ownerId,updatedAt:chat.updatedAt,$or:[{runningUntil:{$exists:false}},{runningUntil:{$lt:new Date()}}]},{$set:{runToken:token,runningUntil:new Date(Date.now()+180000)}});
