@@ -4,7 +4,7 @@ An AI-native software design workspace for editable architecture diagrams, datab
 
 ## Current milestone
 
-Phases 0–3: environment validation, animated marketing page, authentication, file/project dashboard and interactive workspace. The landing page uses deterministic local data; it does not call Gemini. The live AI chat agent is planned for Phase 4.
+Phases 0–4: environment validation, animated marketing page, authentication, file/project dashboard, interactive workspace and AI diagram/document agent. The landing page uses deterministic local data; it does not call Gemini.
 
 ## Local setup
 
@@ -30,6 +30,7 @@ Populate `.env` with the values below. Never commit it.
 | `GOOGLE_GENERATIVE_AI_API_KEY` | Gemini API key |
 | `GEMINI_MODEL` | Configured Gemini model |
 | `GEMINI_REQUESTS_PER_MINUTE` | Global rolling provider request limit, maximum 10 |
+| `AI_CREDITS_PER_MONTH` | Per-user monthly prompt budget, default 30 |
 
 Register `http://localhost:3000/api/auth/callback/google` as an authorized Google OAuth redirect URI and `http://localhost:3000` as a JavaScript origin. Google sign-in requires manual verification. Email/password accounts are enabled without email verification because no transactional email provider is configured. Password reset is not yet available. Google and password accounts are not automatically linked.
 
@@ -84,6 +85,21 @@ Manual workspace checks:
 
 Export trade-offs: PDF document text is generated with jsPDF, with basic formatting and pagination; the diagram is rasterized to preserve custom nodes. Rich inline styling, embedded media and non-Latin fonts are not fully reproduced. SVG exports use HTML foreign objects, which some vector editors do not support. Undo/redo is session-local and resets when the canvas is remounted. This version uses generic glyphs for a few brands absent from the installed icon library.
 
+## AI agent
+
+Open the agent panel inside a file. Ask for a database schema, a system architecture, an editable design document, or a modification to an existing design. Tool cards show execution status, and successful tool changes stream directly into the workspace after MongoDB persists them. Chat history is private to the authenticated file owner. The attach control accepts small text/code files (up to three, 24 KB each); it does not upload PDFs or images.
+
+One credit is consumed per accepted prompt, including a stopped or failed provider generation. Credits reset each UTC calendar month. The shared Gemini rolling limit is separate: every upstream model request, including multi-step tool calls and retries, counts toward the same 10/minute ceiling. One transient retry and at most eight model steps are allowed per turn; interrupted generations preserve completed changes. The agent never overwrites a file changed by another session during generation. Manual edits are temporarily disabled while the agent works.
+
+```sh
+npm run test:agent            # deterministic tool and relationship tests
+npm run test:rate-limit       # concurrent MongoDB rate-limit checks
+npm run test:phase4           # API authentication, chat ownership and credits
+npm run test:phase4 -- --live # optional real Gemini generation; consumes provider quota
+```
+
+The current file context is bounded and very large graphs or documents may require more focused prompts. Agent-generated Markdown is converted into native BlockNote blocks server-side, with images and raw HTML omitted.
+
 ## Architecture
 
-Next.js App Router, shadcn/ui with the original semantic theme tokens, React Flow, Motion, Vercel AI SDK, Gemini, Better Auth and MongoDB. File and project API routes validate inputs with Zod and scope all private operations to the authenticated owner. Public shares expose only rendering fields and use random 192-bit identifiers. The planned agent uses the shared Gemini provider factory in `src/lib/ai/gemini.js` to limit all provider requests (including multi-step calls or retry attempts) across processes. This is a rolling limit rather than a per-user browser counter.
+Next.js App Router, shadcn/ui with the original semantic theme tokens, React Flow, Motion, Vercel AI SDK, Gemini, Better Auth and MongoDB. File and project API routes validate inputs with Zod and scope all private operations to the authenticated owner. Public shares expose only rendering fields and use random 192-bit identifiers. The agent uses the shared Gemini provider factory in `src/lib/ai/gemini.js` to limit all provider requests (including multi-step calls or retry attempts) across processes. This is a rolling limit rather than a per-user browser counter.

@@ -4,7 +4,7 @@ import dynamic from 'next/dynamic';
 import { Command as CommandMenu } from 'cmdk';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { ArrowLeft, Bot, ChevronDown, Command, Link2, MessageSquare, PanelRightClose, PanelRightOpen, RefreshCw, Sparkles, X } from 'lucide-react';
+import { ArrowLeft, ChevronDown, Command, Link2, PanelRightClose, PanelRightOpen, RefreshCw } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -19,6 +19,7 @@ import { persistedCanvas, reconcileRelations } from '@/lib/canvas/model';
 import { useAutosave } from '@/hooks/use-autosave';
 import { api } from '@/lib/api-client';
 import { ExportMenu } from './export-dialog';
+import AgentPanel from './agent-panel';
 
 const DocumentPane=dynamic(()=>import('./document-pane'),{ssr:false,loading:()=> <div className="p-8 text-sm text-muted-foreground">Loading document…</div>});
 function subscribe(fn){const m=window.matchMedia('(max-width: 900px)');m.addEventListener('change',fn);return()=>m.removeEventListener('change',fn);}
@@ -31,48 +32,62 @@ function ShareControl({fileId,share,setShare,flush}) {
   }
   return <Popover><PopoverTrigger render={<Button variant="outline" size="sm"/>}><Link2/> Share</PopoverTrigger><PopoverContent align="end" className="w-80"><h3 className="font-semibold">Share design</h3><label className="flex items-center justify-between gap-3 text-sm">Anyone with the link can view<Switch checked={share.enabled} disabled={busy} onCheckedChange={enabled=>toggle(enabled)}/></label>{url?<><Input readOnly value={url} aria-label="Public share link"/><div className="flex gap-2"><Button className="flex-1" disabled={busy} onClick={async()=>{try{await navigator.clipboard.writeText(url);toast.success('Link copied.');}catch{toast.error('Copy the link from the field above.');}}}>Copy link</Button><Button variant="outline" disabled={busy} onClick={()=>toggle(true,true)}><RefreshCw/> Regenerate</Button></div></>:<p className="text-xs text-muted-foreground">Link is off. Your file is private.</p>}</PopoverContent></Popover>;
 }
-function ChatPreview({onClose}) {
-  return <aside className="flex size-full min-h-0 min-w-0 flex-col bg-background"><div className="flex items-center justify-between border-b px-4 py-3"><div className="flex items-center gap-2 font-medium"><Bot className="size-4 text-chart-3 dark:text-chart-1"/> Sketcher agent</div><Button variant="ghost" size="icon-sm" aria-label="Close agent panel" onClick={onClose}><X/></Button></div><div className="flex flex-1 flex-col items-center justify-center gap-3 p-5 text-center"><Sparkles className="size-8 text-chart-3 dark:text-chart-1"/><h2 className="font-medium">AI agent coming next</h2><p className="max-w-xs text-sm text-muted-foreground">You can edit your document and diagrams now. Agent generation will be connected in Phase 4.</p></div></aside>;
-}
 export default function Workspace({initialFile,readOnly=false}) {
   const router=useRouter();
   const [title,setTitle]=useState(initialFile.title),[titleDraft,setTitleDraft]=useState(initialFile.title),[blocks,setBlocks]=useState(initialFile.document||[]),[canvas,setCanvas]=useState(()=>reconcileRelations(initialFile.canvas)),[mode,setMode]=useState(initialFile.layoutMode||'both'),[share,setShare]=useState(initialFile.share||{enabled:false});
   const [chat,setChat]=useState(false),[commands,setCommands]=useState(false),[pdfOpen,setPdfOpen]=useState(false);
+  const [agentBusy,setAgentBusy]=useState(false),[expanded,setExpanded]=useState(false),[docRevision,setDocRevision]=useState(0);
+  const busyRef=useRef(false),agentCheckpoint=useRef(false);
   const narrow=useSyncExternalStore(subscribe,isNarrow,()=>false);
   const editorRef=useRef(null),canvasRef=useRef(null);
   const {status,schedule,flush}=useAutosave(initialFile.id,!readOnly);
   const stored=useRef(JSON.stringify(persistedCanvas(initialFile.canvas)));
-  const updateCanvas=useCallback(next=>{setCanvas(next);const clean=persistedCanvas(next),json=JSON.stringify(clean);if(json!==stored.current){stored.current=json;schedule({canvas:clean});}},[schedule]);
-  function updateDocument(next){setBlocks(next);schedule({document:next});}
-  function changeMode(next){setMode(next);schedule({layoutMode:next});}
-  function finishTitle(){const value=titleDraft.trim()||title;setTitleDraft(value);if(value!==title){setTitle(value);schedule({title:value});}}
-  async function back(){if(await flush())router.push('/dashboard');else toast.error('Changes could not be saved. Please retry.');}
-  useEffect(()=>{function keyboard(e){if(!(e.metaKey||e.ctrlKey))return;if(e.key.toLowerCase()==='k'){e.preventDefault();setCommands(v=>!v);}else if(e.key.toLowerCase()==='j'&&!readOnly){e.preventDefault();setChat(true);}}window.addEventListener('keydown',keyboard);return()=>window.removeEventListener('keydown',keyboard);},[readOnly]);
+  const updateCanvas=useCallback(next=>{if(busyRef.current)return;setCanvas(next);const clean=persistedCanvas(next),json=JSON.stringify(clean);if(json!==stored.current){stored.current=json;schedule({canvas:clean});}},[schedule]);
+  function updateDocument(next){if(busyRef.current)return;setBlocks(next);schedule({document:next});}
+  function changeMode(next){if(busyRef.current)return;setMode(next);schedule({layoutMode:next});}
+  function finishTitle(){if(busyRef.current)return;const value=titleDraft.trim()||title;setTitleDraft(value);if(value!==title){setTitle(value);schedule({title:value});}}
+  async function back(){if(busyRef.current)return;if(await flush())router.push('/dashboard');else toast.error('Changes could not be saved. Please retry.');}
+  useEffect(()=>{function keyboard(e){if(busyRef.current||!(e.metaKey||e.ctrlKey))return;if(e.key.toLowerCase()==='k'){e.preventDefault();setCommands(v=>!v);}else if(e.key.toLowerCase()==='j'&&!readOnly){e.preventDefault();setChat(true);}}window.addEventListener('keydown',keyboard);return()=>window.removeEventListener('keydown',keyboard);},[readOnly]);
   const file={...initialFile,title,document:blocks,canvas:persistedCanvas(canvas),layoutMode:mode};
   const actions=[...(!readOnly?['New file','Toggle agent','Search icons','Auto layout']:[]),'Show Document','Show Both','Show Canvas','Fit diagram','Export PDF'];
   async function runCommand(label){
+    if(busyRef.current)return;
     if(label==='New file'){if(!await flush())return toast.error('Save failed');try{const f=await api('/api/files',{method:'POST',data:{}});router.push('/w/'+f.id);}catch(e){toast.error(e.message);}}
-    else if(label==='Toggle agent')setChat(v=>!v);
+    else if(label==='Toggle agent'){if(chat)closeChat();else setChat(true);}
     else if(label==='Search icons'){if(mode==='document'){changeMode('both');setTimeout(()=>canvasRef.current?.icons(),300);}else canvasRef.current?.icons();}
     else if(label==='Auto layout')canvasRef.current?.layout();
     else if(label==='Fit diagram')canvasRef.current?.fit();
     else if(label==='Export PDF')setPdfOpen(true);
     else if(label.startsWith('Show '))changeMode(label.slice(5).toLowerCase());
   }
-  const showDoc=mode!=='canvas',showCanvas=mode!=='document';
+  const showDoc=!expanded&&mode!=='canvas',showCanvas=!expanded&&mode!=='document';
+  function setBusy(value){busyRef.current=value;setAgentBusy(value);if(value)agentCheckpoint.current=false;}
+  function receiveWorkspace(data){
+    if(data.canvas){
+      if(!agentCheckpoint.current){canvasRef.current?.checkpoint();agentCheckpoint.current=true;}
+      stored.current=JSON.stringify(persistedCanvas(data.canvas));setCanvas(data.canvas);
+      if(data.fit)requestAnimationFrame(()=>requestAnimationFrame(()=>canvasRef.current?.fit()));
+    }
+    if(data.document){setBlocks(data.document);setDocRevision(v=>v+1);}
+  }
+  async function settled(){
+    try{const latest=await api('/api/files/'+initialFile.id);if(JSON.stringify(persistedCanvas(latest.canvas))!==stored.current)receiveWorkspace({canvas:latest.canvas});setBlocks(previous=>{if(JSON.stringify(previous)===JSON.stringify(latest.document))return previous;return latest.document;});setDocRevision(v=>v+1);}
+    catch(e){toast.error('Could not refresh the saved file: '+e.message);}
+  }
+  function closeChat(){if(!busyRef.current){setExpanded(false);setChat(false);}}
   return <div className="flex h-dvh min-h-0 flex-col bg-background">
     <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b px-3 py-2 sm:px-4">
-      <div className="flex min-w-0 flex-1 items-center gap-2">{readOnly?<Logo/>:<><Button variant="ghost" size="icon-sm" onClick={back} aria-label="Back to dashboard"><ArrowLeft/></Button><Logo compact/></>}
-        {readOnly?<h1 className="truncate text-sm font-medium">{title}</h1>:<><Input aria-label="File title" className="h-8 w-44 min-w-20 border-transparent font-medium hover:border-border" value={titleDraft} maxLength={160} onChange={e=>setTitleDraft(e.target.value)} onBlur={finishTitle} onKeyDown={e=>{if(e.key==='Enter')e.currentTarget.blur();}}/><button className="hidden shrink-0 text-xs text-muted-foreground sm:block" onClick={()=>void flush()} title="Retry save" aria-live="polite">{status}</button></>}</div>
-      <div className="flex gap-0.5 rounded-lg border bg-muted/30 p-0.5" aria-label="Workspace layout">{[['Document','document'],['Both','both'],['Canvas','canvas']].map(([label,value])=><Button key={value} size="sm" variant={mode===value?'secondary':'ghost'} aria-pressed={mode===value} onClick={()=>changeMode(value)}>{label}</Button>)}</div>
-      <div className="flex flex-1 flex-wrap items-center justify-end gap-2"><Button variant="outline" size="sm" aria-label="Command palette" onClick={()=>setCommands(true)}><Command className="size-3.5"/> K</Button>{!readOnly&&<ShareControl fileId={initialFile.id} share={share} setShare={setShare} flush={flush}/>}<ExportMenu file={file} editorRef={editorRef} open={pdfOpen} setOpen={setPdfOpen} shared={readOnly}/><ThemeToggle/>{!readOnly&&<Button variant="ghost" size="icon-sm" aria-label={chat?'Close agent panel':'Open agent panel'} onClick={()=>setChat(!chat)}>{chat?<PanelRightClose/>:<PanelRightOpen/>}</Button>}</div>
+      <div className="flex min-w-0 flex-1 items-center gap-2">{readOnly?<Logo/>:<><Button variant="ghost" size="icon-sm" onClick={back} disabled={agentBusy} aria-label="Back to dashboard"><ArrowLeft/></Button><Logo compact/></>}
+        {readOnly?<h1 className="truncate text-sm font-medium">{title}</h1>:<><Input aria-label="File title" disabled={agentBusy} className="h-8 w-44 min-w-20 border-transparent font-medium hover:border-border" value={titleDraft} maxLength={160} onChange={e=>setTitleDraft(e.target.value)} onBlur={finishTitle} onKeyDown={e=>{if(e.key==='Enter')e.currentTarget.blur();}}/><button className="hidden shrink-0 text-xs text-muted-foreground sm:block" onClick={()=>void flush()} title="Retry save" aria-live="polite">{status}</button></>}</div>
+      <div className="flex gap-0.5 rounded-lg border bg-muted/30 p-0.5" aria-label="Workspace layout">{[['Document','document'],['Both','both'],['Canvas','canvas']].map(([label,value])=><Button key={value} size="sm" variant={mode===value?'secondary':'ghost'} aria-pressed={mode===value} disabled={agentBusy} onClick={()=>changeMode(value)}>{label}</Button>)}</div>
+      <div className="flex flex-1 flex-wrap items-center justify-end gap-2"><Button variant="outline" size="sm" aria-label="Command palette" disabled={agentBusy} onClick={()=>setCommands(true)}><Command className="size-3.5"/> K</Button>{!readOnly&&!agentBusy&&<ShareControl fileId={initialFile.id} share={share} setShare={setShare} flush={flush}/>}<ExportMenu file={file} editorRef={editorRef} open={pdfOpen} setOpen={setPdfOpen} shared={readOnly}/><ThemeToggle/>{!readOnly&&<Button variant="ghost" size="icon-sm" aria-label={chat?'Close agent panel':'Open agent panel'} disabled={agentBusy} onClick={()=>chat?closeChat():setChat(true)}>{chat?<PanelRightClose/>:<PanelRightOpen/>}</Button>}</div>
     </header>
     <main className="min-h-0 flex-1">
-      <ResizablePanelGroup key={(narrow?'vertical':'horizontal')+mode+chat} orientation={narrow?'vertical':'horizontal'}>
-        {showDoc&&<ResizablePanel id="document" defaultSize={chat?(showCanvas?(narrow?'30%':'32%'):(narrow?'70%':'76%')):(showCanvas?'42%':'100%')} minSize={narrow?'150px':'235px'}><DocumentPane blocks={blocks} title={title} onChange={updateDocument} editorRef={editorRef} readOnly={readOnly} onGenerate={()=>setChat(true)}/></ResizablePanel>}
-        {showDoc&&showCanvas&&<ResizableHandle withHandle aria-label="Resize document and canvas"/>}
-        {showCanvas&&<ResizablePanel id="canvas" defaultSize={chat?(showDoc?(narrow?'40%':'44%'):(narrow?'70%':'76%')):(showDoc?'58%':'100%')} minSize={narrow?'180px':'260px'}><CanvasSurface canvas={canvas} onChange={updateCanvas} readOnly={readOnly} controllerRef={canvasRef}/></ResizablePanel>}
-        {chat&&!readOnly&&<><ResizableHandle withHandle aria-label="Resize agent panel"/><ResizablePanel id="agent" defaultSize={narrow?'30%':'24%'} minSize={narrow?'160px':'240px'} maxSize={narrow?'65%':'55%'}><ChatPreview onClose={()=>setChat(false)}/></ResizablePanel></>}
+      <ResizablePanelGroup orientation={narrow?'vertical':'horizontal'}>
+        {showDoc&&<ResizablePanel key="document" id="document" defaultSize={chat?(showCanvas?(narrow?'30%':'30%'):(narrow?'70%':'72%')):(showCanvas?'42%':'100%')} minSize={narrow?'150px':'235px'}><DocumentPane key={docRevision} blocks={blocks} title={title} onChange={updateDocument} editorRef={editorRef} readOnly={readOnly||agentBusy} onGenerate={()=>setChat(true)}/></ResizablePanel>}
+        {showDoc&&showCanvas&&<ResizableHandle key="doc-canvas" withHandle aria-label="Resize document and canvas"/>}
+        {showCanvas&&<ResizablePanel key="canvas" id="canvas" defaultSize={chat?(showDoc?(narrow?'40%':'42%'):(narrow?'70%':'72%')):(showDoc?'58%':'100%')} minSize={narrow?'180px':'260px'}><CanvasSurface canvas={canvas} onChange={updateCanvas} readOnly={readOnly||agentBusy} controllerRef={canvasRef}/></ResizablePanel>}
+        {chat&&!readOnly&&<>{!expanded&&<ResizableHandle key="agent-handle" withHandle aria-label="Resize agent panel"/>}<ResizablePanel key="agent" id="agent" defaultSize={expanded?'100%':narrow?'30%':'28%'} minSize={narrow?'160px':'260px'} maxSize={expanded?'100%':narrow?'65%':'55%'}><AgentPanel fileId={initialFile.id} onClose={closeChat} expanded={expanded} onExpand={()=>setExpanded(v=>!v)} busy={agentBusy} onBusy={setBusy} beforeSend={flush} onWorkspace={receiveWorkspace} onSettled={settled}/></ResizablePanel></>}
       </ResizablePanelGroup>
     </main>
     {readOnly&&<footer className="flex h-9 shrink-0 items-center justify-center border-t text-xs text-muted-foreground"><Link href="/" className="hover:text-foreground">Made with Sketcher · Read only</Link></footer>}

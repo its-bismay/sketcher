@@ -1,6 +1,6 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  /* config options here */
+  serverExternalPackages: ['@blocknote/server-util'],
   turbopack: {
     rules: {
       "*.css": {

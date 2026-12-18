@@ -27,12 +27,15 @@ export function reconcileRelations(canvas) {
       if(!col.ref) return col;
       const target=byId.get(col.ref.tableId);
       const targetColumn=target?.type==='dbTable'&&target.data.columns.find(c=>c.id===col.ref.columnId);
-      if(!targetColumn || (node.id===target.id&&col.id===targetColumn.id)) {
+      const reciprocal=targetColumn?.ref?.tableId===node.id&&targetColumn.ref.columnId===col.id;
+      // Only one edge for the same two columns. Prefer the non-key FK over a key.
+      const discardReverse=reciprocal&&((!!col.pk||!!col.unique)!==(!!targetColumn.pk||!!targetColumn.unique)?(!!col.pk||!!col.unique):relationId(node.id,col.id)>relationId(target.id,targetColumn.id));
+      if(!targetColumn || (node.id===target.id&&col.id===targetColumn.id)||discardReverse) {
         changed=true; const clean={...col,fk:false};delete clean.ref;return clean;
       }
       const id=relationId(node.id,col.id);
       const old=previous.get(id);
-      relations.push({...old,id,type:'dbRelation',source:node.id,target:target.id,sourceHandle:handle(col.id,'r'),targetHandle:handle(targetColumn.id,'l'),animated:false,data:{cardinality:col.unique?'1:1':'N:1',...old?.data}});
+      relations.push({...old,id,type:'dbRelation',source:node.id,target:target.id,sourceHandle:handle(col.id,'r'),targetHandle:handle(targetColumn.id,'l'),animated:false,data:{cardinality:col.unique||col.pk?'1:1':'N:1',...old?.data}});
       return col.fk?col:{...col,fk:true};
     });
     return changed||columns.some((c,i)=>c!==node.data.columns[i])?{...node,data:{...node.data,columns}}:node;
@@ -49,7 +52,13 @@ export function connectCanvas(canvas, connection, style='arrow') {
   if(!source||!target) return canvas;
   const a=source.type==='dbTable'&&source.data.columns.find(c=>handle(c.id,'r')===connection.sourceHandle);
   const b=target.type==='dbTable'&&target.data.columns.find(c=>handle(c.id,'l')===connection.targetHandle);
-  if(a&&b) return updateNodeData(canvas,source.id,{columns:source.data.columns.map(c=>c.id===a.id?{...c,fk:true,ref:{tableId:target.id,columnId:b.id}}:c)});
+  if(a&&b) {
+    if(source.id===target.id&&a.id===b.id)return canvas;
+    if(a.ref?.tableId===target.id&&a.ref.columnId===b.id||b.ref?.tableId===source.id&&b.ref.columnId===a.id)return canvas;
+    const reverse=(a.pk||a.unique)&&!(b.pk||b.unique);
+    const fkTable=reverse?target:source,fk=reverse?b:a,refTable=reverse?source:target,ref=reverse?a:b;
+    return updateNodeData(canvas,fkTable.id,{columns:fkTable.data.columns.map(c=>c.id===fk.id?{...c,type:ref.type,fk:true,ref:{tableId:refTable.id,columnId:ref.id}}:c)});
+  }
   const edge={...connection,id:crypto.randomUUID(),type:'sketchEdge',data:{arrow:style!=='line',dashed:false,label:''},animated:false};
   return {...canvas,edges:[...canvas.edges,edge]};
 }

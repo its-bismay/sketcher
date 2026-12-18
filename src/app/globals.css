@@ -181,3 +181,14 @@
 .sketcher-editor-canvas .react-flow__handle { width: 9px; height: 9px; background: var(--chart-2); border: 1px solid var(--card); }
 .sketcher-editor-canvas .react-flow__node:focus-visible { outline: 2px solid var(--ring); }
 .sketcher-editor-canvas .react-flow { background: var(--background); }
+
+/* Agent markdown is intentionally compact and uses the workspace tokens. */
+.sketcher-chat-markdown p { margin-block: .35rem; }
+.sketcher-chat-markdown h1,.sketcher-chat-markdown h2,.sketcher-chat-markdown h3 { font-weight: 600; margin-block: .8rem .35rem; }
+.sketcher-chat-markdown ul,.sketcher-chat-markdown ol { padding-inline-start: 1.3rem; margin-block: .4rem; }
+.sketcher-chat-markdown ul { list-style: disc; }
+.sketcher-chat-markdown ol { list-style: decimal; }
+.sketcher-chat-markdown pre { background: var(--muted); padding: .65rem; border-radius: .4rem; overflow: auto; font-size: .75rem; }
+.sketcher-chat-markdown code { font-family: var(--font-mono); font-size: .85em; overflow-wrap: anywhere; }
+.sketcher-chat-markdown a { text-decoration: underline; }
+.sketcher-chat-markdown img { max-width: 100%; }

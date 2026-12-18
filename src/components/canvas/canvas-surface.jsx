@@ -65,9 +65,9 @@ function CanvasInner({canvas,onChange,readOnly=false,exportMode=false,controller
   },[apply,readOnly]);
   useEffect(()=>{
     if(!controllerRef)return;
-    controllerRef.current={fit:()=>flow.fitView({padding:0.2}),icons:()=>setIconOpen(true),layout:()=>{apply(c=>autoLayout(c));requestAnimationFrame(()=>flow.fitView({padding:0.2}));}};
+    controllerRef.current={checkpoint,fit:()=>flow.fitView({padding:0.2}),icons:()=>setIconOpen(true),layout:()=>{apply(c=>autoLayout(c));requestAnimationFrame(()=>flow.fitView({padding:0.2}));}};
     return ()=>{controllerRef.current=null;};
-  },[controllerRef,flow,apply]);
+  },[controllerRef,flow,apply,checkpoint]);
   const selectedNode=canvas.nodes.find(n=>n.selected),selectedEdge=canvas.edges.find(e=>e.selected);
   const empty=canvas.nodes.length===0;
   const drawing=!readOnly&&!['select','arrow','line'].includes(mode);
