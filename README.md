@@ -1,36 +1,46 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://github.com/vercel/next.js/tree/canary/packages/create-next-app).
+# Sketcher
 
-## Getting Started
+An AI-native software design workspace for editable architecture diagrams, database schemas, and technical documentation.
 
-First, run the development server:
+## Current milestone
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+Phases 0 and 1: environment validation and animated marketing page. The landing page previews the intended document/canvas/chat workspace using deterministic local data; it does not call Gemini. Authentication, dashboard and the interactive workspace follow in later phases.
+
+## Local setup
+
+Use Node.js 24 and npm.
+
+```sh
+npm ci
+cp .env.example .env
+openssl rand -base64 32
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Populate `.env` with the values below. Never commit it.
 
-You can start editing the page by modifying `app/page.js`. The page auto-updates as you edit the file.
+| Variable | Purpose |
+| --- | --- |
+| `NEXT_PUBLIC_APP_URL` | App URL, defaults to `http://localhost:3000` |
+| `MONGODB_URI` | MongoDB connection URI |
+| `MONGODB_DB` | Database name, defaults to `sketcher` |
+| `BETTER_AUTH_SECRET` | Random secret, at least 32 characters |
+| `BETTER_AUTH_URL` | Authentication base URL |
+| `GOOGLE_CLIENT_ID` | Google OAuth web client ID |
+| `GOOGLE_CLIENT_SECRET` | Google OAuth web client secret |
+| `GOOGLE_GENERATIVE_AI_API_KEY` | Gemini API key |
+| `GEMINI_MODEL` | Configured Gemini model |
+| `GEMINI_REQUESTS_PER_MINUTE` | Global rolling provider request limit, maximum 10 |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Register `http://localhost:3000/api/auth/callback/google` as an authorized Google OAuth redirect URI and `http://localhost:3000` as a JavaScript origin. Actual login is tested in Phase 2.
 
-## Learn More
+```sh
+npm run verify:env       # MongoDB ping/write/delete, Gemini model list, text, tool call
+npm run test:rate-limit  # concurrent MongoDB limiter test; no Gemini calls
+npm run dev
+```
 
-To learn more about Next.js, take a look at the following resources:
+Open http://localhost:3000. Use the theme toggle and example selector, pause/replay the product demonstrations, and scroll to the animated feature previews. For production, run `npm run build` followed by `npm run start`.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Architecture
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Next.js App Router, shadcn/ui with the original semantic theme tokens, React Flow, Motion, Vercel AI SDK, Gemini and MongoDB. The planned agent uses the shared Gemini provider factory in `src/lib/ai/gemini.js` to limit all provider requests (including multi-step calls or retry attempts) across processes. This is a rolling limit rather than a per-user browser counter.
