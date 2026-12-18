@@ -60,6 +60,15 @@ try {
   await call(path, { method: 'PATCH', cookie: b.cookie, data: { title: 'Forbidden' }, status: 404 });
   await call(path, { method: 'PATCH', cookie, data: { ownerId: b.payload.user.id }, status: 400 });
   await call(path, { method: 'PATCH', cookie, data: { title: 'Renamed', layoutMode: 'canvas' } });
+  const diagram={nodes:[{id:'test_table',type:'dbTable',position:{x:20,y:40},data:{name:'accounts',columns:[{id:'id',name:'id',type:'uuid',pk:true}]},style:{width:328,backgroundImage:'url(https://example.test)'}}],edges:[],viewport:{x:10,y:20,zoom:.8}};
+  const document=[{id:'test-heading',type:'heading',props:{level:2},content:[{type:'text',text:'Design overview',styles:{}}],children:[]}];
+  await call(path,{cookie,method:'PATCH',data:{canvas:diagram,document}});
+  const saved=(await call(path,{cookie})).payload;
+  assert.equal(saved.canvas.nodes[0].data.name,'accounts');
+  assert.equal(saved.canvas.nodes[0].style.backgroundImage,undefined);
+  assert.equal(saved.document[0].content[0].text,'Design overview');
+  await call(path,{cookie,method:'PATCH',data:{canvas:{...diagram,nodes:[diagram.nodes[0],diagram.nodes[0]]}},status:400});
+
   await call(path, { method: 'PATCH', cookie, data: { title: 'Bad origin' }, extra: { origin: 'https://example.test' }, status: 403 });
   const copy = (await call(path + '/duplicate', { method: 'POST', cookie, status: 201 })).payload;
   assert.equal(copy.title, 'Renamed (copy)');
@@ -74,6 +83,8 @@ try {
   const publicData = (await call(sharePath)).payload;
   await call('/s/' + shared.shareId);
   assert.deepEqual(Object.keys(publicData).sort(), ['canvas', 'document', 'layoutMode', 'title']);
+  assert.equal(publicData.canvas.nodes[0].data.name,'accounts');
+  assert.equal(publicData.document[0].content[0].text,'Design overview');
   const regenerated = (await call(path + '/share', { method: 'POST', cookie, data: { enabled: true, regenerate: true } })).payload;
   assert.notEqual(regenerated.shareId, shared.shareId);
   await call(sharePath, { status: 404 });

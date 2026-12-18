@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
 import { ApiError, objectId } from './http.js';
+import { canvasSchema } from '../canvas/schema.js';
 
 export const titleSchema = z.string().trim().min(1, 'Enter a name.').max(160);
 const idSchema = z.string().regex(/^[a-f0-9]{24}$/i);
@@ -9,10 +10,7 @@ export const fileCreate = z.strictObject({ title: titleSchema.default('Untitled 
 export const filePatch = z.strictObject({
   title: titleSchema.optional(), projectId: idSchema.nullable().optional(),
   document: z.array(jsonObject).max(5000).optional(),
-  canvas: z.strictObject({
-    nodes: z.array(jsonObject).max(2000), edges: z.array(jsonObject).max(5000),
-    viewport: z.strictObject({ x: z.number(), y: z.number(), zoom: z.number().min(0.01).max(20) }),
-  }).optional(),
+  canvas: canvasSchema.optional(),
   layoutMode: z.enum(['document', 'both', 'canvas']).optional(),
   trashed: z.boolean().optional(),
 }).refine(value => Object.keys(value).length > 0, 'No changes supplied.');

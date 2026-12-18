@@ -48,7 +48,7 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-:root {
+:root, .light {
   --background: oklch(1 0 0);
   --foreground: oklch(0.148 0.004 228.8);
   --card: oklch(1 0 0);
@@ -160,3 +160,24 @@
   .demo-mode-hero .demo-mode-canvas { display: none; }
   .demo-mode-hero .demo-mode-both { display: inline-flex; }
 }
+
+/* Workspace editors use the same semantic theme as the rest of Sketcher. */
+@source "../../node_modules/@blocknote/shadcn";
+.sketcher-document .bn-container {
+  --bn-colors-editor-background: var(--background);
+  --bn-colors-editor-text: var(--foreground);
+  --bn-colors-menu-background: var(--popover);
+  --bn-colors-menu-text: var(--popover-foreground);
+  --bn-colors-hovered-background: var(--muted);
+  --bn-colors-hovered-text: var(--foreground);
+  --bn-colors-selected-background: var(--secondary);
+  --bn-colors-selected-text: var(--secondary-foreground);
+  --bn-colors-border: var(--border);
+  --bn-colors-side-menu: var(--muted-foreground);
+  --bn-font-family: var(--font-geist-sans), sans-serif;
+}
+.sketcher-document .bn-editor { background: var(--background); color: var(--foreground); }
+.sketcher-editor-canvas .react-flow__edge-path { stroke-width: 1.6; animation: none; }
+.sketcher-editor-canvas .react-flow__handle { width: 9px; height: 9px; background: var(--chart-2); border: 1px solid var(--card); }
+.sketcher-editor-canvas .react-flow__node:focus-visible { outline: 2px solid var(--ring); }
+.sketcher-editor-canvas .react-flow { background: var(--background); }

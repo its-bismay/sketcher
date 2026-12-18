@@ -4,7 +4,7 @@ An AI-native software design workspace for editable architecture diagrams, datab
 
 ## Current milestone
 
-Phases 0–2: environment validation, animated marketing page, authentication and file/project dashboard. The landing page uses deterministic local data; it does not call Gemini. The workspace editor, public rendering/export and the AI chat agent are planned for the next phases.
+Phases 0–3: environment validation, animated marketing page, authentication, file/project dashboard and interactive workspace. The landing page uses deterministic local data; it does not call Gemini. The live AI chat agent is planned for Phase 4.
 
 ## Local setup
 
@@ -49,14 +49,40 @@ With the app running at the configured `BETTER_AUTH_URL`:
 npm run test:phase2
 ```
 
-The integration test uses the configured MongoDB and two randomly named temporary accounts, checks authentication, ownership, project/file CRUD, trash, duplicates, validation and public link revocation, then removes its own test data. It does not call Gemini or Google OAuth.
+The integration test uses the configured MongoDB and two randomly named temporary accounts, checks authentication, ownership, project/file CRUD, trash, duplicates, validation and public link revocation, and diagram/document persistence, then removes its own test data. It does not call Gemini or Google OAuth.
 
 Manual checks:
 
 1. Sign up at `/signup` using email and password, sign out, then log in at `/login`.
 2. Use Google sign-in with a different email to verify the OAuth callback.
 3. Create, rename and delete projects; files are moved to the root when their project is deleted.
-4. Create files, rename, duplicate, move them between projects, share or disable a link, trash, restore and permanently delete. Opening a file shows a protected placeholder until Phase 3.
+4. Create files, rename, duplicate, move them between projects, share or disable a link, trash, restore and permanently delete. Open a file to edit its canvas and document.
+
+## Workspace
+
+- **Document / Both / Canvas** modes with resizable panes and light/dark theme.
+- BlockNote rich-text editor and React Flow diagram editor. Add tables, columns, FK relationships, technology icons, shapes, frames, text, notes and generic edges.
+- Canvas tools include selection, duplicate, copy/paste, delete, session-local undo/redo, grouping, snap-to-grid, minimap and Dagre auto-layout.
+- Changes are debounced and saved to MongoDB. The save indicator reports success or errors; clicking it retries a failed save.
+- Share links can be enabled, revoked or regenerated. Viewers can pan, zoom, switch modes and export without editing.
+- Export PNG, SVG, canvas JSON, Markdown, or PDF (document, canvas, or both).
+
+```sh
+npm run test:canvas
+npm run lint
+npm run build
+```
+
+Manual workspace checks:
+
+1. Open a new file, select Both mode, enter document text and create two tables using B.
+2. Mark a column as FK and pick a referenced table/column. Check that the edge appears and is removed if the reference is removed.
+3. Search for a technology using I, place it, connect nodes, and test undo/redo and auto-layout.
+4. Wait for Saved, reload, and verify that the document, canvas and viewport persist.
+5. Enable sharing, open the URL in a signed-out session, verify edits are disabled, and test link revocation.
+6. Export each format and check PDF layout and relation markers in both themes.
+
+Export trade-offs: PDF document text is generated with jsPDF, with basic formatting and pagination; the diagram is rasterized to preserve custom nodes. Rich inline styling, embedded media and non-Latin fonts are not fully reproduced. SVG exports use HTML foreign objects, which some vector editors do not support. Undo/redo is session-local and resets when the canvas is remounted. This version uses generic glyphs for a few brands absent from the installed icon library.
 
 ## Architecture
 

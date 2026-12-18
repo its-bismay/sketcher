@@ -1,16 +1,10 @@
 'use client';
 import { Handle, Position } from '@xyflow/react';
 import { motion, useReducedMotion } from 'motion/react';
-import { Database, Server, Workflow, Network, ChevronDown, KeyRound, Link2 } from 'lucide-react';
-import { siPostgresql, siRedis, siMongodb, siApachekafka } from 'simple-icons';
+import { Database, ChevronDown, KeyRound, Link2 } from 'lucide-react';
 
-const brandIcons = { postgres:siPostgresql, redis:siRedis, mongo:siMongodb, kafka:siApachekafka };
-const otherIcons = { api: Network, worker:Server, queue:Workflow };
-export function TechIcon({ technology, className }) {
-  const brand = brandIcons[technology];
-  const Icon = otherIcons[technology] ?? Database;
-  return brand ? <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true"><path d={brand.path}/></svg> : <Icon className={className} aria-hidden="true"/>;
-}
+export { RegistryIcon as TechIcon } from "./editor-nodes";
+import { RegistryIcon as TechIcon } from "./editor-nodes";
 function Enter({ visible, children }) {
   const reducedMotion = useReducedMotion();
   return <motion.div initial={false} animate={{opacity:visible?1:0,scale:visible?1:0.92}} transition={reducedMotion?{duration:0}:{type:'spring',stiffness:300,damping:24}}>{children}</motion.div>;
