@@ -348,10 +348,57 @@ These tests do not make real Gemini requests and do not require the app server t
 npm run test:canvas
 npm run test:wires
 npm run test:agent
+npm run test:agent-reliability
 npm run test:polish
 npm run lint
 npm run build
 ```
+
+### Agent reliability evaluation
+
+**Latest local evaluation (December 21, 2026): 76/76 deterministic agent tests and 3/3 live Gemini prompt tests passed.**
+
+The deterministic suite exercises all 17 production agent tools against isolated workspaces using the actual Zod schemas, canvas operations, Dagre layout and BlockNote Markdown parser. Each case checks the resulting state, not just the tool's success flag. Rejected operations are checked for both unchanged workspace state and zero successful commits.
+
+| Test category | Passed | Failed | Coverage |
+| --- | ---: | ---: | --- |
+| Table creation and editing | 17/17 | 0 | Primary keys, column constraints, atomic batches, duplicate names, targeted updates |
+| Database relationships | 16/16 | 0 | FK direction, matching types, 1:1 and N:1, idempotency, reference cleanup |
+| Architecture diagrams | 21/21 | 0 | Technology icons, generic edges, grouping, selective deletion, movement, LR/TB layout |
+| Document generation | 8/8 | 0 | Editable blocks, append/replace, HTML/image stripping, size limits, parser failure |
+| Concurrency and recovery | 10/10 | 0 | Serialized writes, failed commits, duplicate concurrent calls, cancellation |
+| Agent context | 4/4 | 0 | Read-only snapshots and bounded context size |
+| **Total** | **76/76 (100%)** | **0** | **No skipped tests** |
+
+Highlights:
+
+- 20 concurrent table-creation calls saved 20 unique nodes with at most one commit active at a time.
+- Invalid and duplicate operations left the canvas/document unchanged.
+- A failed write did not advance the agent's internal state; subsequent valid operations could still succeed.
+- A regression discovered by the suite caused later Markdown writes in the same server process to fail due to conflicting BlockNote DOM globals. Reusing the same server document fixed the issue; repeated document writes now pass.
+
+Run the full deterministic agent evaluation without an API key, database or application server:
+
+```bash
+npm run test:agent-reliability
+```
+
+#### Live Gemini prompt evaluation
+
+| Scenario | Measured outcome | Result |
+| --- | --- | --- |
+| Create a customer/order schema | Two requested tables, matching FK types, one N:1 relationship; layout tool called | Pass |
+| Append a retry-policy section | Existing document preserved; new editable heading and paragraph; canvas unchanged | Pass |
+| Add a unique email field to an existing table | Correct column added, existing IDs and primary key preserved, audit table content unchanged | Pass |
+| **Total** | **3/3 prompt scenarios (100% in this run)** | **Pass** |
+
+Model: `gemini-3.5-flash-lite`. These tests send real natural-language prompts using Sketcher's production Gemini provider, instructions, tools and MongoDB-backed rate limiter. The model selects the tools itself. Workspace commits are isolated in memory; no existing user files are changed.
+
+```bash
+npm run test:agent-live
+```
+
+This optional suite requires the configured MongoDB connection and Gemini API key in `.env`, and consumes real Gemini quota. The live result is a three-prompt smoke test, not a statistically representative measure of model accuracy. The deterministic suite measures tool execution and validation, not the model's ability to choose the correct tools for arbitrary prompts.
 
 ### Integration tests
 
@@ -375,13 +422,15 @@ This sends a real generation request and verifies tool execution, streaming, sav
 
 ### Recorded verification results
 
-The deterministic suites and ESLint were re-run when updating this README. HTTP integration, concurrency and build results below are from the preceding successful implementation checks.
+The 76-case agent suite, three live prompt checks, all 17 existing deterministic regression tests and ESLint were re-run on December 21, 2026. The HTTP integration, database concurrency and production build results below are historical implementation checks. The latest full HTTP live test could not complete because the local Next.js dev server encountered filesystem watcher errors; the direct live prompt suite above completed independently.
 
 | Test | Result |
 | --- | --- |
 | Canvas operations and PDF document export | 7/7 passed |
 | Wire routing and endpoint geometry | 5/5 passed |
-| Agent operations, validation and serialized commits | 4/4 passed |
+| Agent operations, validation and serialized commits (original suite) | 4/4 passed |
+| Agent reliability (new deterministic suite) | 76/76 passed |
+| Real Gemini prompt evaluation | 3/3 passed |
 | Document sanitization | 1/1 passed |
 | Authentication, session-aware navbar, file/project API and sharing | 50 HTTP checks passed |
 | Agent API, chat ownership, rate limits and credits | 18 HTTP checks passed |
